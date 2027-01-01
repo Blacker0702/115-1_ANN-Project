@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ASL TYPING — Sign MNIST</title>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1624;
+      --panel: #162840;
+      --panel-border: #253d5c;
+      --text: #eef4fb;
+      --muted: #8fa3bc;
+      --accent: #6ec6f5;
+      --accent-text: #071929;
+      --danger: #e06c75;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 460px;
+      padding: 20px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      letter-spacing: 0.08em;
+      font-weight: 800;
+    }
+
+    .model-status {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* 主顯示畫面 */
+    .viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    video#video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    video#video.mirrored {
+      transform: scaleX(-1);
+    }
+
+    /* 左上角灰階顯示畫面 */
+    .gray-pip {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 3;
+      background: rgba(11, 22, 36, 0.85);
+      border: 1.5px solid rgba(110, 198, 245, 0.75);
+      border-radius: 10px;
+      padding: 4px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    canvas#grayCanvas {
+      width: 72px;
+      height: 72px;
+      display: block;
+      border-radius: 6px;
+      background: #111;
+      image-rendering: pixelated;
+    }
+
+    .gray-label {
+      font-size: 0.62rem;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+
+    /* 右下角即時預測膠囊 */
+    .pred-badge {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 3;
+      background: rgba(11, 22, 36, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .status-text {
+      margin: -4px 2px 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+      min-height: 1.3em;
+    }
+
+    /* 文字輸出區 */
+    textarea#output {
+      width: 100%;
+      min-height: 124px;
+      resize: vertical;
+      background: var(--panel);
+      color: var(--text);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 14px;
+      font-size: 1.45rem;
+      line-height: 1.4;
+      outline: none;
+    }
+
+    textarea#output:focus {
+      border-color: var(--accent);
+    }
+
+    /* 按鈕群 */
+    .btn {
+      width: 100%;
+      height: 52px;
+      border: none;
+      border-radius: 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.06s ease, opacity 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.985);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .btn-secondary {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* 辨識設定 */
+    details.settings {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    details.settings summary {
+      list-style: none;
+      padding: 14px 16px;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+      user-select: none;
+    }
+
+    details.settings summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .settings-body {
+      padding: 0 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      width: 55%;
+      accent-color: var(--accent);
+    }
+
+    .file-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .file-row input[type="file"] {
+      font-size: 0.8rem;
+      color: var(--muted);
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="header">
+      <h1>ASL TYPING</h1>
+      <span class="model-status" id="modelStatus">載入模型中…</span>
+    </div>
+
+    <div class="viewport">
+      <video id="video" class="mirrored" playsinline muted autoplay></video>
+
+      <!-- 左上角灰階顯示畫面 -->
+      <div class="gray-pip" aria-label="28x28 灰階輸入預覽">
+        <canvas id="grayCanvas" width="28" height="28"></canvas>
+        <span class="gray-label">28×28 GRAY</span>
+      </div>
+
+      <div class="pred-badge" id="predBadge">--</div>
+    </div>
+
+    <div class="status-text" id="statusText">按下「開始」並允許使用相機。</div>
+
+    <textarea id="output" placeholder="辨識出的字母會顯示在這裡…"></textarea>
+
+    <button class="btn btn-primary" id="toggleCamBtn" type="button">📷 開始辨識</button>
+
+    <div class="grid-2">
+      <button class="btn btn-secondary" id="spaceBtn" type="button">{ }</button>
+      <button class="btn btn-secondary" id="backspaceBtn" type="button">⌫</button>
+      <button class="btn btn-primary" id="commitBtn" type="button">▲</button>
+      <button class="btn btn-secondary" id="switchCamBtn" type="button">📷🔄</button>
+    </div>
+
+    <details class="settings">
+      <summary>▸ 辨識設定</summary>
+      <div class="settings-body">
+        <div class="row">
+          <label for="thresholdRange">信心門檻</label>
+          <span id="thresholdVal">0.70</span>
+          <input id="thresholdRange" type="range" min="0.2" max="0.99" step="0.01" value="0.70" />
+        </div>
+        <div class="row">
+          <label for="holdRange">連續穩定幀數</label>
+          <span id="holdVal">6</span>
+          <input id="holdRange" type="range" min="1" max="20" step="1" value="6" />
+        </div>
+        <label class="row">
+          <span>反轉灰階（黑底白字）</span>
+          <input id="invertCheck" type="checkbox" />
+        </label>
+        <label class="row">
+          <span>自動輸入字元</span>
+          <input id="autoCommitCheck" type="checkbox" checked />
+        </label>
+        <div class="file-row">
+          <input id="modelFileInput" type="file" accept=".onnx" />
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <script>
+    // Sign Language MNIST 類別對應（跳過 J=9, Z=25）
+    const LABELS = [
+      'A','B','C','D','E','F','G','H','I','K','L','M',
+      'N','O','P','Q','R','S','T','U','V','W','X','Y'
+    ];
+
+    const video = document.getElementById('video');
+    const grayCanvas = document.getElementById('grayCanvas');
+    const grayCtx = grayCanvas.getContext('2d', { willReadFrequently: true });
+    const cropCanvas = document.createElement('canvas');
+    cropCanvas.width = 28;
+    cropCanvas.height = 28;
+    const cropCtx = cropCanvas.getContext('2d', { willReadFrequently: true });
+
+    const statusText = document.getElementById('statusText');
+    const modelStatus = document.getElementById('modelStatus');
+    const predBadge = document.getElementById('predBadge');
+    const output = document.getElementById('output');
+
+    const toggleCamBtn = document.getElementById('toggleCamBtn');
+    const spaceBtn = document.getElementById('spaceBtn');
+    const backspaceBtn = document.getElementById('backspaceBtn');
+    const commitBtn = document.getElementById('commitBtn');
+    const switchCamBtn = document.getElementById('switchCamBtn');
+
+    const thresholdRange = document.getElementById('thresholdRange');
+    const thresholdVal = document.getElementById('thresholdVal');
+    const holdRange = document.getElementById('holdRange');
+    const holdVal = document.getElementById('holdVal');
+    const invertCheck = document.getElementById('invertCheck');
+    const autoCommitCheck = document.getElementById('autoCommitCheck');
+    const modelFileInput = document.getElementById('modelFileInput');
+
+    let session = null;
+    let stream = null;
+    let running = false;
+    let facingMode = 'user';
+    let rafId = null;
+    let inferBusy = false;
+
+    let lastLabel = '';
+    let stableCount = 0;
+    let cooldown = 0;
+    let latestTopLabel = '';
+
+    function softmax(arr) {
+      const max = Math.max(...arr);
+      const exps = arr.map(v => Math.exp(v - max));
+      const sum = exps.reduce((a, b) => a + b, 0);
+      return exps.map(v => v / sum);
+    }
+
+    async function loadModelFromSource(source) {
+      modelStatus.textContent = '載入模型中…';
+      try {
+        session = await ort.InferenceSession.create(source, {
+          executionProviders: ['wasm']
+        });
+        modelStatus.textContent = '模型已就緒';
+      } catch (err) {
+        console.error(err);
+        modelStatus.textContent = '模型載入失敗';
+        statusText.textContent = '找不到 sign_mnist.onnx，可從「辨識設定」手動選擇檔案。';
+      }
+    }
+
+    async function startCamera() {
+      try {
+        if (stream) stopStreamOnly();
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        video.classList.toggle('mirrored', facingMode === 'user');
+        await video.play();
+        running = true;
+        toggleCamBtn.textContent = '⏹ 停止辨識';
+        statusText.textContent = '將手勢對準畫面中央進行辨識。';
+        loop();
+      } catch (err) {
+        console.error(err);
+        statusText.textContent = '無法存取相機，請確認權限或使用 HTTPS / localhost。';
+      }
+    }
+
+    function stopStreamOnly() {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+    }
+
+    function stopCamera() {
+      running = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      stopStreamOnly();
+      toggleCamBtn.textContent = '📷 開始辨識';
+      statusText.textContent = '已停止相機。';
+    }
+
+    function extractGrayscale28x28() {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) return null;
+
+      // 取畫面中央正方形區域裁切至 28x28
+      const side = Math.min(vw, vh);
+      const sx = (vw - side) / 2;
+      const sy = (vh - side) / 2;
+
+      cropCtx.save();
+      if (facingMode === 'user') {
+        cropCtx.translate(28, 0);
+        cropCtx.scale(-1, 1);
+      }
+      cropCtx.drawImage(video, sx, sy, side, side, 0, 0, 28, 28);
+      cropCtx.restore();
+
+      const imgData = cropCtx.getImageData(0, 0, 28, 28);
+      const data = imgData.data;
+      const gray = new Float32Array(28 * 28);
+      const invert = invertCheck.checked;
+
+      for (let i = 0; i < 28 * 28; i++) {
+        const r = data[i * 4];
+        const g = data[i * 4 + 1];
+        const b = data[i * 4 + 2];
+        let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (invert) lum = 255 - lum;
+
+        const u8 = Math.max(0, Math.min(255, Math.round(lum)));
+        data[i * 4] = u8;
+        data[i * 4 + 1] = u8;
+        data[i * 4 + 2] = u8;
+        gray[i] = u8 / 255.0;
+      }
+
+      // 更新左上角灰階顯示畫面
+      grayCtx.putImageData(imgData, 0, 0);
+      return gray;
+    }
+
+    async function inferFrame(gray) {
+      if (!session || inferBusy) return;
+      inferBusy = true;
+      try {
+        const inputName = session.inputNames[0];
+        const meta = session.inputMetadata?.[inputName];
+        const dims = meta?.dimensions;
+
+        let tensor;
+        if (dims && dims.length === 2) {
+          tensor = new ort.Tensor('float32', gray, [1, 784]);
+        } else if (dims && dims.length === 4 && dims[3] === 1) {
+          tensor = new ort.Tensor('float32', gray, [1, 28, 28, 1]);
+        } else {
+          tensor = new ort.Tensor('float32', gray, [1, 1, 28, 28]);
+        }
+
+        const results = await session.run({ [inputName]: tensor });
+        const outputName = session.outputNames[0];
+        const raw = Array.from(results[outputName].data);
+        const probs = raw.length === LABELS.length ? softmax(raw) : softmax(raw.slice(0, LABELS.length));
+
+        let bestIdx = 0;
+        for (let i = 1; i < probs.length; i++) {
+          if (probs[i] > probs[bestIdx]) bestIdx = i;
+        }
+
+        const label = LABELS[bestIdx] ?? '?';
+        const conf = probs[bestIdx] ?? 0;
+        latestTopLabel = label;
+        predBadge.textContent = `${label} (${(conf * 100).toFixed(0)}%)`;
+
+        const threshold = parseFloat(thresholdRange.value);
+        const holdNeeded = parseInt(holdRange.value, 10);
+
+        if (cooldown > 0) {
+          cooldown--;
+          return;
+        }
+
+        if (conf >= threshold && label === lastLabel) {
+          stableCount++;
+          if (stableCount >= holdNeeded && autoCommitCheck.checked) {
+            appendChar(label);
+            stableCount = 0;
+            cooldown = 18;
+          }
+        } else {
+          lastLabel = conf >= threshold ? label : '';
+          stableCount = conf >= threshold ? 1 : 0;
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        inferBusy = false;
+      }
+    }
+
+    function appendChar(ch) {
+      output.value += ch;
+      output.scrollTop = output.scrollHeight;
+    }
+
+    function loop() {
+      if (!running) return;
+      const gray = extractGrayscale28x28();
+      if (gray) inferFrame(gray);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    toggleCamBtn.addEventListener('click', () => {
+      if (running) stopCamera();
+      else startCamera();
+    });
+
+    switchCamBtn.addEventListener('click', () => {
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      if (running) startCamera();
+    });
+
+    spaceBtn.addEventListener('click', () => appendChar(' '));
+    backspaceBtn.addEventListener('click', () => {
+      output.value = output.value.slice(0, -1);
+    });
+    commitBtn.addEventListener('click', () => {
+      if (latestTopLabel) appendChar(latestTopLabel);
+    });
+
+    thresholdRange.addEventListener('input', () => {
+      thresholdVal.textContent = Number(thresholdRange.value).toFixed(2);
+    });
+    holdRange.addEventListener('input', () => {
+      holdVal.textContent = holdRange.value;
+    });
+
+    modelFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const buffer = await file.arrayBuffer();
+      await loadModelFromSource(buffer);
+    });
+
+    // 預設嘗試讀取同目錄下的 sign_mnist.onnx
+    loadModelFromSource('./sign_mnist.onnx');
+  </script>
+</body>
+</html>

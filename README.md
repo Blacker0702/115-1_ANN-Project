@@ -12,7 +12,7 @@
 
 ## 線上體驗
 
-若已啟用 GitHub Pages，網址通常為 `https://Blacker0702.github.io/115_1-ANN-Project`。
+直接輸入網址 : `https://Blacker0702.github.io/115_1-ANN-Project`即可。
 
 ## 操作方式
 

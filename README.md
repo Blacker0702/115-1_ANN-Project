@@ -15,17 +15,7 @@
 
 ## 線上體驗
 
-若已啟用 GitHub Pages，網址通常為 `https://<帳號>.github.io/<repository>/`。也可在 repository 的 **Settings → Pages** 查看實際網址。
-
-## 本機執行
-
-將 `asl_fp32.onnx` 放在 `index.html` 同一層，並以 localhost 或 HTTPS 開啟（攝影機與 ES modules 無法以 `file://` 正常使用）。
-
-```bash
-python -m http.server 8000
-```
-
-瀏覽 <http://localhost:8000>，允許攝影機權限後按開始。首次啟動會載入 ONNX 分類模型及 MediaPipe 手部模型，需要網路連線。
+若已啟用 GitHub Pages，網址通常為 `https://Blacker0702.github.io/115_1-ANN-Project/`。
 
 ## 操作方式
 
@@ -33,7 +23,7 @@ python -m http.server 8000
 2. 將一隻手放在畫面內，做出模型支援的靜態字母手勢。
 3. 等待辨識穩定並維持手勢約 1 秒，字母便會加入文字；維持同一手勢可重複輸入。
 4. 使用 `{ }` 加入空格、退格按鈕刪除最後一個字元。停止按鈕會關閉攝影機。
-5. 按分享按鈕使用裝置分享選單；若裝置沒有 Web Share API，會開啟 Telegram 分享網址。
+5. 按分享按鈕使用裝置分享選單。
 
 「左右翻轉模型輸入」只影響送進分類模型的裁切影像。鏡頭切換會在前置與後置鏡頭間切換，實際可用性依裝置而定。
 
@@ -59,8 +49,6 @@ python -m http.server 8000
 ## 隱私與安全
 
 攝影機影像在瀏覽器中用於手部追蹤及分類推論；頁面程式不會將影像傳到應用程式伺服器。ONNX Runtime 與 MediaPipe 程式資源由 jsDelivr 載入，MediaPipe 手部模型由 Google Storage 載入，因此首次使用需連網。
-
-Telegram Bot token 與 chat ID 若有設定，會存在該瀏覽器的 `localStorage`，並在 Bot 發送時直接交給 Telegram API。由於目前 `index.html` 沒有 token/chat ID 輸入欄位，Bot 發送設定需由整合者另行提供；不要把 Bot token 提交到公開 repository。未設定 Bot 時，分享按鈕使用系統分享或 Telegram 分享頁面。
 
 ## 限制
 

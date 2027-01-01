@@ -1,63 +1,71 @@
-# ASL Typing
+﻿# ASL Typing
 
-�H�s������v�����Ѥⳡ�r����աA�N���ѵ��G�v�r��J�e���A�åi�z�L�t�Τ��ɥ\��� Telegram ���ɤ�r�C���Ѧb�ϥΪ̪��s����������C
+![GitHub Pages workflow](image.png)
 
-## �\��
+以瀏覽器攝影機辨識靜態 ASL 字母手勢，將字母逐字輸入畫面，並可分享辨識文字。此專案已透過 GitHub Actions 部署至 GitHub Pages；上方截圖顯示 Actions 工作流程成功執行的紀錄。
 
-- �ϥ� MediaPipe Hand Landmarker �����@����A�^���ⳡ�ϰ�Ѥ����ҫ����ѡC
-- �z�L ONNX Runtime Web �b�s�����ݰ��� `asl_fp32.onnx`�C
-- �H�H�ߪ��e�P�h�v��벼í�w��X�F��պ����@�q�ɶ����J�r���A��������h�i���ƿ�J�C
-- ���Ѷ}�l������B���Y�����B�i���蹳��J�B�Ů�P�h�汱��C
-- �i�ϥ� Web Share API �� Telegram ���ɥثe��r�F�Y�]�w Telegram Bot�A��i�ѵ{���o�e�T���C
-- Telegram �]�w�x�s�b���s������ `localStorage`�C
+## 功能
 
-## �M���ɮ�
+- 使用 MediaPipe Hand Landmarker 偵測單手，標示手部關鍵點與辨識區域。
+- 使用 ONNX Runtime Web 在瀏覽器以 WASM 執行 `asl_fp32.onnx` 分類模型。
+- 對連續影格進行投票穩定辨識；字母維持約 1 秒後輸入，持續維持時每隔約 2 秒可再次輸入。
+- 顯示辨識字母、信心值、推論時間與輸入進度。
+- 提供相機啟停、前後鏡頭切換、模型輸入鏡像、空格與退格操作。
+- 使用裝置 Web Share API 或 Telegram 分享目前文字；可選擇透過 Telegram Bot API 發送。
 
-```text
-.
-�u�w�w index.html       # �ϥΪ̤����P������l��
-�u�w�w engine.js        # ��v���B�ⳡ�l�ܡB���׻P��r�ާ@
-�u�w�w asl_fp32.onnx    # ASL �r�������ҫ��]����һݡ^
-�|�w�w README.md
-```
+## 線上體驗
 
-## ����
+若已啟用 GitHub Pages，網址通常為 `https://<帳號>.github.io/<repository>/`。也可在 repository 的 **Settings → Pages** 查看實際網址。
 
-�бN `asl_fp32.onnx` ��b `index.html` �P�@�h�C�ѩ󭶭��ϥ� ES modules�B��v���P�ҫ��ɮסA�гz�L localhost �� HTTPS �}�ҡA���n�����H `file://` �}�ҡC
+## 本機執行
+
+將 `asl_fp32.onnx` 放在 `index.html` 同一層，並以 localhost 或 HTTPS 開啟（攝影機與 ES modules 無法以 `file://` 正常使用）。
 
 ```bash
 python -m http.server 8000
 ```
 
-�����s�� <http://localhost:8000>�A���\��v���v���ë��}�l�C��i�N�o���R�A�ɮ׳��p�ܤ䴩 HTTPS ���R�A�����A�ȡA�Ҧp GitHub Pages�C
+瀏覽 <http://localhost:8000>，允許攝影機權限後按開始。首次啟動會載入 ONNX 分類模型及 MediaPipe 手部模型，需要網路連線。
 
-## �ϥΤ覡
+## 操作方式
 
-1. ���u�}�l�v�ä��\�s�����s����v���C
-2. �N����b���Y�i���d�򤺡A���X�ҫ��䴩�� ASL �r����աC
-3. �r������í�w�ú����� 1 ����|�[�J��r�F��������P�@��եi�A����J�C
-4. �ϥΪŮ�P�h����s�s���r�F������H������v���C
-5. �����ɫ��s�A�ϥθ˸m���ɿ��� Telegram ���ɤ�r�C
+1. 按相機按鈕並允許瀏覽器使用攝影機。
+2. 將一隻手放在畫面內，做出模型支援的靜態字母手勢。
+3. 等待辨識穩定並維持手勢約 1 秒，字母便會加入文字；維持同一手勢可重複輸入。
+4. 使用 `{ }` 加入空格、退格按鈕刪除最後一個字元。停止按鈕會關閉攝影機。
+5. 按分享按鈕使用裝置分享選單；若裝置沒有 Web Share API，會開啟 Telegram 分享網址。
 
-�蹳��J�ﶵ�|����½��e�i�����ҫ����v���C���Y�������s�|�b�e�m�P��m���Y�������]�˸m�䴩�ɡ^�C
+「左右翻轉模型輸入」只影響送進分類模型的裁切影像。鏡頭切換會在前置與後置鏡頭間切換，實際可用性依裝置而定。
 
-## �޳N
+## 技術與模型
 
-- HTML�BCSS�BJavaScript ES modules
-- MediaPipe Tasks Vision 0.10.14 Hand Landmarker
-- ONNX Runtime Web 1.17.1�]WASM ���ס^
-- �ҫ���J�G`[1, 3, 224, 224]` RGB Float32�F��X���O���� A�VZ
+- HTML、CSS、JavaScript ES modules
+- ONNX Runtime Web 1.17.1，WASM 推論
+- MediaPipe Tasks Vision 0.10.14，Hand Landmarker
+- 分類模型輸入：`[1, 3, 224, 224]` RGB Float32
+- 分類輸出標籤：A–Z
 
-## ���p�P�ݨD
+## 專案檔案
 
-��v���e���Ω󥻾��s���������ⳡ�l�ܻP���סA���|�Ѧ������W�Ǧ����ε{�����A���CMediaPipe �{���P�ⳡ�ҫ��q Google CDN ���J�AONNX Runtime �q jsDelivr ���J�C���ɩαҥ� Telegram �o�e�ɡA��r�|�e���ҿ���ɪA�ȩ� Telegram�C
+```text
+.
+├── index.html       # 操作介面與引擎初始化
+├── engine.js        # 相機、手部追蹤、推論及文字操作
+├── asl_fp32.onnx    # 字母分類模型
+├── image.png        # GitHub Actions 成功執行畫面
+└── README.md
+```
 
-Telegram Bot token �P chat ID ���u���b�������ѹ����]�w�����ɤ~��]�w�F�ثe `index.html` ���]�t�ӳ]�w�����C�Y�ۦ��X Bot �o�e�A�ФűN token ����줽�} repository�C�s������v���q�`�ݭn HTTPS �� localhost�C
+## 隱私與安全
 
-## ����
+攝影機影像在瀏覽器中用於手部追蹤及分類推論；頁面程式不會將影像傳到應用程式伺服器。ONNX Runtime 與 MediaPipe 程式資源由 jsDelivr 載入，MediaPipe 手部模型由 Google Storage 載入，因此首次使用需連網。
 
-���M�רϥΪ������ҫ������R�A�r����աA���N������ ASL ½Ķ�t�ΡC�ʺA��աB�����B�y�һP�s��y�y���b�ثe���ѽd�򤺡F��ڮĪG�|�����u�B�I���B�ⳡ��m�P�ҫ��V�m��Ƽv�T�C
+Telegram Bot token 與 chat ID 若有設定，會存在該瀏覽器的 `localStorage`，並在 Bot 發送時直接交給 Telegram API。由於目前 `index.html` 沒有 token/chat ID 輸入欄位，Bot 發送設定需由整合者另行提供；不要把 Bot token 提交到公開 repository。未設定 Bot 時，分享按鈕使用系統分享或 Telegram 分享頁面。
+
+## 限制
+
+此程式辨識模型所支援的靜態字母手勢，不是完整 ASL 翻譯器。動態字母、手勢間隔、表情、語境與連續句子不在目前辨識範圍內；準確度會受光線、背景、手部角度與模型訓練資料影響。
 
 ## License
 
-�|�����w���v���ڡC�Y�n���\�L�H�ϥΡB�ק�δ��G�A�Цb repository �[�J�A���� LICENSE �ɮסC
+此 repository 尚未附上授權條款。若要允許他人使用、修改或散佈，請加入適合的 `LICENSE` 檔案。

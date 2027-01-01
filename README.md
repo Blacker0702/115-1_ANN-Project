@@ -1,6 +1,6 @@
 ﻿# ASL Typing
 
-![GitHub Pages workflow](image.png)
+![GitHub Pages workflow](images/image.png)
 
 以瀏覽器攝影機辨識靜態 ASL 字母手勢，將字母逐字輸入畫面，並可分享辨識文字。此專案已透過 GitHub Actions 部署至 GitHub Pages；上方截圖顯示 Actions 工作流程成功執行的紀錄。
 
